@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WashMate 프로토타입</title>
-<meta name="claude:search" content="A clickable working prototype of WashMate, a shared laundry room app, shown inside a phone frame. You can check which washers and dryers are free, start a wash by scanning a mock QR code, get a push notification when it finishes, take the laundry out, and join a waiting queue. A feature test panel jumps straight into each feature (status, QR start, my wash, done alert, reminders, queue, fault report), with links per feature. Time runs in fast-forward with speed controls and a skip-ahead button. Light Toss-style mobile UI.">
+<meta name="claude:search" content="A clickable working prototype of WashMate, a shared laundry room app, shown inside a phone frame. You can check which washers and dryers are free, start a wash by scanning a mock QR code, get a push notification when it finishes, take the laundry out, and join a waiting queue. Each feature (status, QR start, my wash, done alert, reminders, queue, fault report) can be opened directly by link, and the app menu has fast-forward and skip-ahead controls. Light Toss-style mobile UI.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
@@ -173,15 +173,7 @@ body{background:var(--page);color:var(--pink);font:16px/1.5 Pretendard,'Apple SD
       </div>
     </div>
   </div>
-  <aside class="side">
-    <div>
-      <h1>WashMate 프로토타입</h1>
-      <p class="lede">이하우스 B1 세탁실을 빠르게 돌려 보는 데모예요. 세탁기·대기자·센서는 시뮬레이션이고, 화면의 버튼은 모두 실제로 동작해요.</p>
-    </div>
-    <div class="box" id="demo"></div>
-    <div class="box"><h2>기능별 테스트</h2><p style="font-size:13px;color:var(--psub);margin:-6px 0 12px">항목을 누르면 그 기능을 바로 써 볼 수 있는 상태로 바뀌어요. 해 보면 ✓가 켜져요.</p><ul class="feat" id="feat"></ul></div>
-    <div class="box"><h2>센서가 판단하는 규칙</h2><dl class="rules"><dt>진동 30초 이상</dt><dd>사용 중</dd><dt>진동 2분 이상 없음</dt><dd>세탁 끝 → 알림</dd><dt>끝난 뒤 문 열림</dt><dd>수거 완료 → 대기 1번 호출</dd><dt>안 꺼내고 10분</dt><dd>다시 알림</dd><dt>안 꺼내고 20분</dt><dd>수거 지연 · 한 번 더 알림</dd></dl></div>
-  </aside>
+
 </div>
 
 <script>
@@ -447,8 +439,6 @@ function render(force){
   const tabs=[['home','홈'],['wash','내 세탁'],['queue','대기열'],['more','전체']];
   $('tabs').innerHTML=tabs.map(([k,l])=>'<button class="'+(view===k?'on':'')+'" data-a="tab" data-v="'+k+'">'+IC[k]+l+((k==='wash'&&S.me&&S.me.done)||(k==='queue'&&o&&o.me)?'<i class="pip"></i>':'')+'</button>').join('');
   const sh=$('sheet'),sk=(sheet?JSON.stringify(sheet):'')+'|'+Math.floor(S.t)+'|'+S.v;if(sk!==lastSheet||force){lastSheet=sk;if(sheet)sh.innerHTML=vSheet();}sh.classList.toggle('show',!!sheet);$('scrim').classList.toggle('show',!!sheet);
-  $('demo').innerHTML=demoHTML(false);
-  $('feat').innerHTML=featHTML();
 }
 
 document.addEventListener('click',e=>{
