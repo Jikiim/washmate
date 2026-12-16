@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WashMate 프로토타입</title>
+<meta name="claude:search" content="A clickable working prototype of WashMate, a shared laundry room app, shown inside a phone frame. You can check which washers and dryers are free, start a wash by scanning a mock QR code, get a push notification when it finishes, take the laundry out, and join a waiting queue. A feature test panel jumps straight into each feature (status, QR start, my wash, done alert, reminders, queue, fault report), with links per feature. Time runs in fast-forward with speed controls and a skip-ahead button. Light Toss-style mobile UI.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE everyday product demo, calm and exact
+   IDEA the real WashMate app running in a phone, with the laundry room simulated in fast-forward
+   PICTURE the phone itself, live: machines counting down, pushes sliding in
+   COLOUR app stays light (#F2F4F6 ground, white cards, #3182F6 blue); page around it follows the theme
+   TYPE Pretendard / Apple SD Gothic Neo / Noto Sans KR
+   LAYOUT laptop: phone left, demo controls right; 720px: phone then controls; phone: app fills the screen */
+:root{color-scheme:light dark;--page:light-dark(#E6EAF0,#0E1115);--pink:light-dark(#191F28,#E9EDF2);--psub:light-dark(#4E5968,#A2ACB9);--panel:light-dark(#FFFFFF,#181D24);--pline:light-dark(#DCE1E7,#2A313B);--pblue:light-dark(#3182F6,#5B9DFF);--pchip:light-dark(#F2F4F6,#232A33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+body{background:var(--page);color:var(--pink);font:16px/1.5 Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;overflow-x:clip}
+.page{display:flex;gap:48px;justify-content:center;align-items:flex-start;padding-block:32px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.stage{flex:none;width:calc(414px*var(--k,1));height:calc(868px*var(--k,1))}
+.frame{width:414px;height:868px;padding:12px;background:#0B0D10;border-radius:60px;box-shadow:0 30px 60px rgba(10,20,40,.22);transform:scale(var(--k,1));transform-origin:top left}
+.side{width:380px;display:flex;flex-direction:column;gap:20px}
+.side h1{font-size:36px;line-height:1.1;letter-spacing:-.02em;font-weight:800}
+.side .lede{color:var(--psub);margin-top:10px}
+.box{background:var(--panel);border:1px solid var(--pline);border-radius:20px;padding:20px}
+.box h2{font-size:15px;font-weight:700;margin-bottom:12px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{padding:8px 14px;border-radius:10px;background:var(--pchip);font-size:14px;font-weight:600}
+.seg button.on{background:var(--pblue);color:#fff}
+.skip{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--pchip)}
+.skip b{font-size:15px}.skip span{font-size:13px;color:var(--psub)}
+.reset{margin-top:10px;font-size:14px;color:var(--psub);text-decoration:underline}
+.goals{list-style:none;display:flex;flex-direction:column;gap:12px}
+.goals li{display:grid;grid-template-columns:24px 1fr;gap:10px;font-size:14px;color:var(--psub)}
+.goals li b{display:block;color:var(--pink);font-size:15px}
+.goals i{width:22px;height:22px;border-radius:11px;border:2px solid var(--pline);font-style:normal;display:grid;place-items:center;font-size:12px;color:#fff;margin-top:2px}
+.goals li.ok i{background:var(--pblue);border-color:var(--pblue)}
+.feat{list-style:none;display:flex;flex-direction:column;gap:6px}
+.feat button{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;width:100%;padding:10px 12px;border-radius:14px;background:var(--pchip);text-align:left}
+.feat button:hover{filter:brightness(.97)}
+.feat button.cur{background:color-mix(in srgb,var(--pblue) 14%,var(--panel));box-shadow:inset 0 0 0 2px var(--pblue)}
+.feat i{width:28px;height:28px;border-radius:14px;background:var(--panel);border:2px solid var(--pline);font-style:normal;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--psub)}
+.feat .ok i{background:var(--pblue);border-color:var(--pblue);color:#fff}
+.feat b{display:block;font-size:15px;color:var(--pink)}.feat span{font-size:13px;color:var(--psub);line-height:1.4}
+.feat em{font-style:normal;font-size:13px;font-weight:700;color:var(--pblue);white-space:nowrap}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.rules dt{color:var(--psub)}.rules dd{font-weight:700}
+@media(max-width:980px){.page{flex-direction:column;align-items:center}.side{width:min(414px,100%)}}
+@media(max-width:520px){.page{padding:0;gap:24px;padding-bottom:32px}.stage{width:100%;height:100svh}.frame{width:100%;height:100%;padding:0;border-radius:0;transform:none;box-shadow:none}.app{border-radius:0!important}.side{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}}
+
+/* ---------- app (always light, like the designs) ---------- */
+.app{--ink:#191F28;--sub:#4E5968;--mut:#8B95A1;--line:#E5E8EB;--blue:#3182F6;--bsoft:#E8F3FF;--bg:#F2F4F6;--card:#FFFFFF;--soft:#F7F8FA;--green:#03A65E;--gsoft:#E3F6EC;--orange:#E8710A;--osoft:#FFF0E2;--red:#E5333F;--rsoft:#FFECEE;position:relative;width:100%;height:100%;background:var(--bg);color:var(--ink);border-radius:48px;overflow:hidden;color-scheme:light;font-size:15px;line-height:1.45}
+.sb{position:absolute;top:0;left:0;right:0;height:46px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0 34px;font-weight:600;font-size:15px;z-index:30}
+.sb svg{height:12px}
+.view{position:absolute;top:46px;left:0;right:0;bottom:78px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.view.full{bottom:0}
+.view.white{background:#fff}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:78px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 8px 22px;z-index:10}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#9AA3AD;position:relative}
+.tabs button.on{color:var(--ink);font-weight:700}
+.tabs svg{width:24px;height:24px}
+.tabs .pip{position:absolute;top:0;right:calc(50% - 18px);width:7px;height:7px;border-radius:4px;background:var(--red)}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:12px 20px 14px}
+.hd h2,.ttl{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.ttl{padding:14px 20px 0}
+.room{display:flex;align-items:center;gap:4px;font-size:21px;font-weight:800;letter-spacing:-.02em}
+.room svg,.bell svg{width:22px;height:22px}
+.bell{position:relative;padding:4px}
+.bell .pip{position:absolute;top:3px;right:4px;width:8px;height:8px;border-radius:4px;background:var(--red);border:2px solid var(--bg)}
+.card{background:var(--card);border-radius:22px;padding:20px;margin:0 20px}
+.sum .s{font-size:14px;color:var(--sub)}
+.sum .big{font-size:23px;font-weight:800;letter-spacing:-.02em;margin:2px 0 16px}
+.sum .big b,.blue{color:var(--blue)}
+.btn{display:block;width:100%;text-align:center;padding:14px;border-radius:14px;font-weight:700;font-size:16px}
+.btn.soft{background:var(--bsoft);color:var(--blue)}
+.btn.pri{background:var(--blue);color:#fff}
+.btn.gray{background:var(--bg);color:var(--sub)}
+.btn:active{filter:brightness(.95)}
+.sec{font-size:17px;font-weight:800;padding:26px 20px 12px}.sec span{color:#B0B8C1;margin-left:4px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:0 20px}
+.mc{background:var(--card);border-radius:20px;padding:16px 16px 18px;min-height:120px;display:flex;flex-direction:column;transition:transform .12s}
+.mc:active{transform:scale(.97)}
+.mc .top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.mc .nm{font-size:14px;color:var(--sub);font-weight:500;white-space:nowrap}
+.bd{font-size:11.5px;font-weight:700;padding:3px 7px;border-radius:7px;white-space:nowrap}
+.bd.g{background:var(--gsoft);color:var(--green)}.bd.b{background:var(--bsoft);color:var(--blue)}.bd.o{background:var(--osoft);color:var(--orange)}.bd.r{background:var(--rsoft);color:var(--red)}.bd.me{background:var(--blue);color:#fff}
+.mc .big{font-size:20px;font-weight:800;letter-spacing:-.02em;margin-top:14px;white-space:nowrap}
+.mc .sm{font-size:12.5px;color:var(--mut);margin-top:2px}
+.bar{height:4px;border-radius:2px;background:var(--bg);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue);border-radius:2px;transition:width .4s}
+.pad{padding:0 20px}
+.lbl{font-size:14px;color:var(--sub)}
+.huge{font-size:31px;font-weight:800;letter-spacing:-.03em;line-height:1.25}
+.prog{height:8px;border-radius:4px;background:var(--bg);margin-top:28px;overflow:hidden}.prog i{display:block;height:100%;background:var(--blue);border-radius:4px;transition:width .4s}
+.stages{display:flex;justify-content:space-between;margin-top:10px;font-size:13px;font-weight:600;color:#B0B8C1}.stages .past{color:var(--sub)}.stages .now{color:var(--blue)}
+.info{background:var(--soft);border-radius:18px;padding:16px 20px;margin:28px 20px 0;display:flex;flex-direction:column;gap:10px}
+.info div{display:flex;justify-content:space-between;gap:12px;font-size:14.5px}.info span{color:var(--mut)}.info b{font-weight:700;white-space:nowrap}
+.tg{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px;font-size:15.5px;width:100%}
+.sw{flex:none;width:50px;height:30px;border-radius:15px;background:#D1D6DB;position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.sw.on{background:var(--blue)}.sw.on::after{transform:translateX(20px)}
+.link{display:block;text-align:center;font-size:13.5px;color:var(--mut);padding:24px 20px}.link u{color:var(--sub);font-weight:600}
+.done{display:flex;flex-direction:column;align-items:center;text-align:center;padding:56px 20px 0}
+.ck{width:88px;height:88px;border-radius:44px;background:var(--bsoft);display:grid;place-items:center;animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.ck svg{width:34px;height:34px}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.done h3{font-size:25px;font-weight:800;letter-spacing:-.02em;margin-top:24px}
+.done p{color:var(--mut);margin-top:8px;font-size:15px}
+.foot{position:absolute;left:20px;right:20px;bottom:18px;display:flex;flex-direction:column;gap:6px}
+.est{display:flex;gap:14px;align-items:center;background:var(--bsoft);border-radius:18px;padding:16px 20px;margin:20px 20px 0}
+.est svg{width:26px;height:26px;flex:none}.est span{font-size:13px;color:var(--blue)}.est b{display:block;font-size:20px;font-weight:800}
+.ql{display:flex;flex-direction:column;gap:8px;padding:0 20px}
+.qi{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:16px;padding:14px 16px;font-weight:700}
+.qi .no{width:28px;height:28px;border-radius:14px;background:#E5E8EB;display:grid;place-items:center;font-size:13px;color:var(--sub);flex:none}
+.qi small{margin-left:auto;font-weight:400;color:var(--mut);font-size:12.5px;white-space:nowrap}
+.qi.me{background:var(--bsoft);color:var(--blue)}.qi.me .no{background:var(--blue);color:#fff}
+.tip{display:flex;gap:10px;background:var(--soft);border-radius:16px;padding:14px 16px;margin:10px 20px 0;font-size:13.5px;color:var(--sub)}.tip svg{width:18px;height:18px;flex:none;margin-top:1px}
+.empty{text-align:center;padding:70px 30px 0;color:var(--mut)}.empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:6px}
+.turn{background:var(--blue);color:#fff;border-radius:22px;padding:22px;margin:16px 20px 0}
+.turn .huge{color:#fff;font-size:31px;opacity:1;margin-top:2px}.turn p{opacity:.85;font-size:14px;margin-top:4px}
+.turn .cd{font-size:15px;font-weight:700;margin-top:14px;font-variant-numeric:tabular-nums}
+.turn .btn{background:#fff;color:var(--blue);margin-top:16px}
+.menu{background:#fff;border-radius:22px;margin:0 20px;padding:6px 0}
+.menu .row{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;width:100%;font-size:15.5px}
+.menu .row span{color:var(--mut);font-size:14px}
+.prof{display:flex;align-items:center;gap:14px;margin:6px 20px 0;background:#fff;border-radius:22px;padding:18px 20px}
+.av{width:48px;height:48px;border-radius:24px;background:var(--bsoft);display:grid;place-items:center;font-size:22px;font-weight:800;color:var(--blue)}
+.prof b{font-size:17px}.prof small{display:block;color:var(--mut);font-size:13px}
+.mt{margin-top:12px}
+/* push, toast, sheets */
+.push{position:absolute;left:10px;right:10px;top:8px;z-index:40;display:flex;gap:12px;align-items:flex-start;background:rgba(250,250,252,.96);backdrop-filter:blur(12px);border-radius:22px;padding:13px 14px;box-shadow:0 10px 30px rgba(0,0,0,.18);transform:translateY(-130%);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.3,1),opacity .3s;width:calc(100% - 20px)}
+.push.show{transform:none;opacity:1}
+.push .ic{width:38px;height:38px;border-radius:10px;background:var(--blue);display:grid;place-items:center;flex:none}.push .ic svg{width:22px;height:22px}
+.push .tx{flex:1;font-size:13.5px;line-height:1.35}.push .tx small{color:var(--mut);float:right;font-size:12px}.push .tx em{font-style:normal;color:var(--sub);font-size:12.5px}.push .tx b{display:block;font-size:14px}
+.toast{position:absolute;left:50%;bottom:94px;transform:translate(-50%,20px);opacity:0;background:rgba(25,31,40,.92);color:#fff;font-size:13.5px;padding:10px 16px;border-radius:12px;white-space:nowrap;transition:all .3s;z-index:45;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:35;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:36;background:#fff;border-radius:26px 26px 0 0;padding:10px 20px 28px;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.3,1);max-height:88%;overflow-y:auto}
+.sheet.show{transform:none}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:#E5E8EB;margin:0 auto 16px}
+.sheet h3{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.sheet .sub{color:var(--mut);font-size:14px;margin-top:4px}
+.vf{position:relative;height:220px;border-radius:20px;background:#1B2027;margin:18px 0;overflow:hidden;display:grid;place-items:center}
+.vf .qr{width:110px;height:110px;opacity:.9}
+.vf .cor{position:absolute;inset:40px 70px;border:3px solid transparent;border-image:linear-gradient(#fff,#fff) 1;clip-path:polygon(0 0,22% 0,22% 3px,3px 3px,3px 22%,0 22%,0 78%,3px 78%,3px calc(100% - 3px),22% calc(100% - 3px),22% 100%,78% 100%,78% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 78%,100% 78%,100% 22%,calc(100% - 3px) 22%,calc(100% - 3px) 3px,78% 3px,78% 0,100% 0,100% 0)}
+.vf .ln{position:absolute;left:70px;right:70px;height:2px;background:#5B9DFF;box-shadow:0 0 12px #5B9DFF;animation:scan 1.2s ease-in-out infinite alternate}
+@keyframes scan{from{top:44px}to{top:174px}}
+.vf .ok{position:absolute;inset:0;background:rgba(49,130,246,.85);display:grid;place-items:center;color:#fff;font-weight:800;font-size:19px}
+.opts{display:flex;flex-direction:column;gap:8px;margin:14px 0 18px}
+.opt{display:flex;justify-content:space-between;align-items:center;padding:15px 16px;border-radius:14px;background:var(--soft);font-weight:600;width:100%}
+.opt span{color:var(--mut);font-weight:500;font-size:14px}
+.opt.on{background:var(--bsoft);color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
+.nl{display:flex;flex-direction:column;margin-top:10px}
+.nl div{padding:14px 0;border-top:1px solid var(--line);font-size:14px}.nl div:first-child{border-top:0}
+.nl b{display:block;font-size:15px}.nl small{color:var(--mut)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head><body style="margin:0">
+
+
+<div class="page">
+  <div class="stage" id="stage">
+    <div class="frame" id="frame">
+      <div class="app" id="app">
+        <div class="sb"><span id="clock">14:46</span><svg viewBox="0 0 66 12" fill="#191F28"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="6" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><path d="M29 3.5a10 10 0 0 1 12 0l-1.4 1.6a7.8 7.8 0 0 0-9.2 0zM31.3 6.2a6.3 6.3 0 0 1 7.4 0L37.2 8a4 4 0 0 0-4.4 0zM35 11.5l-1.6-1.9a2.4 2.4 0 0 1 3.2 0z"/><rect x="45" y="1" width="19" height="10" rx="3" fill="none" stroke="#191F28" stroke-opacity=".4"/><rect x="47" y="3" width="15" height="6" rx="1.5"/></svg></div>
+        <div class="view" id="view"></div>
+        <nav class="tabs" id="tabs"></nav>
+        <div class="push" id="push" role="status"></div>
+        <div class="toast" id="toast"></div>
+        <div class="scrim" id="scrim"></div>
+        <div class="sheet" id="sheet"></div>
+      </div>
+    </div>
+  </div>
+  <aside class="side">
+    <div>
+      <h1>WashMate 프로토타입</h1>
+      <p class="lede">이하우스 B1 세탁실을 빠르게 돌려 보는 데모예요. 세탁기·대기자·센서는 시뮬레이션이고, 화면의 버튼은 모두 실제로 동작해요.</p>
+    </div>
+    <div class="box" id="demo"></div>
+    <div class="box"><h2>기능별 테스트</h2><p style="font-size:13px;color:var(--psub);margin:-6px 0 12px">항목을 누르면 그 기능을 바로 써 볼 수 있는 상태로 바뀌어요. 해 보면 ✓가 켜져요.</p><ul class="feat" id="feat"></ul></div>
+    <div class="box"><h2>센서가 판단하는 규칙</h2><dl class="rules"><dt>진동 30초 이상</dt><dd>사용 중</dd><dt>진동 2분 이상 없음</dt><dd>세탁 끝 → 알림</dd><dt>끝난 뒤 문 열림</dt><dd>수거 완료 → 대기 1번 호출</dd><dt>안 꺼내고 10분</dt><dd>다시 알림</dd><dt>안 꺼내고 20분</dt><dd>수거 지연 · 한 번 더 알림</dd></dl></div>
+  </aside>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const START=14*60+46, ME='빨래요정';
+const COURSES={w:[['표준',38],['쾌속',25],['울·섬세',45],['이불',55]],d:[['표준 건조',50],['빠른 건조',30],['저온 건조',60]]};
+const SIMS=['구름양말','달빛빨래','보송보송','뽀득이','햇살수건','폭신이'];
+const IC={
+ home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg>',
+ wash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4.5" y="3.5" width="15" height="17" rx="3"/><circle cx="12" cy="13" r="4"/><path d="M8 7h1" stroke-linecap="round"/></svg>',
+ queue:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.7.8 2.8 2.6 3 5.2"/></svg>',
+ more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg>',
+ bell:'<svg viewBox="0 0 24 24" fill="none" stroke="#191F28" stroke-width="2" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5h4" stroke-linecap="round"/></svg>',
+ down:'<svg viewBox="0 0 24 24" fill="none" stroke="#4E5968" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>',
+ check:'<svg viewBox="0 0 24 24" fill="none" stroke="#3182F6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+ clock:'<svg viewBox="0 0 24 24" fill="none" stroke="#3182F6" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+ info:'<svg viewBox="0 0 24 24" fill="none" stroke="#8B95A1" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+ appw:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="4.5" y="3.5" width="15" height="17" rx="3"/><circle cx="12" cy="13" r="4"/><path d="M8 7h1" stroke-linecap="round"/></svg>',
+ qr:'<svg viewBox="0 0 21 21" fill="#fff"><path d="M0 0h7v7H0zm1 1v5h5V1zm1 1h3v3H2zM14 0h7v7h-7zm1 1v5h5V1zm1 1h3v3h-3zM0 14h7v7H0zm1 1v5h5v-5zm1 1h3v3H2zM9 0h2v2H9zm0 3h1v3H9zm2 1h2v2h-2zM8 8h3v1H8zm4 0h2v2h-2zm3 0h1v3h-1zm2 1h4v1h-4zM9 10h2v2H9zm-9-1h2v1H0zm3 0h3v2H3zm16 2h2v3h-2zM9 13h1v2H9zm2 1h3v1h-3zm4-1h2v2h-2zm-6 3h2v2H9zm4 0h1v5h-1zm2 2h3v1h-3zm4-2h2v2h-2zm-3 4h1v1h-1zm3 0h2v1h-2zM11 19h1v2h-1z"/></svg>'
+};
+const FEATS=[
+ ['status','세탁실 현황','사용 중인 세탁기를 눌러 남은 시간·종료 시각 보기'],
+ ['qr','QR로 세탁 시작','비어 있는 세탁기 1을 눌러 QR 찍고 시작하기'],
+ ['mywash','내 세탁','남은 시간·진행 단계 보고, 알림 설정 바꿔 보기'],
+ ['done','완료 알림과 수거','푸시를 눌러 완료 화면에서 ‘빨래 꺼냈어요’'],
+ ['remind','안 꺼냈을 때 다시 알림','10분 뒤 재알림, 20분 뒤 수거 지연 알림 받기'],
+ ['queue','대기열과 내 차례','‘빈 자리 나면 알림 받기’ → 차례 알림 → QR로 시작'],
+ ['report','고장 신고','‘고장 신고하기’에서 증상 골라 보내기']];
+let DONE={}, CUR=null;
+let S, speed=20, view='home', sheet=null, lastKey='', lastSheet='', pushT=null, toastT=null;
+const rnd=n=>Math.floor(Math.random()*n);
+const fmt=t=>{const m=Math.floor(t+1e-6)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const nm=m=>(m.type==='w'?'세탁기 ':'건조기 ')+m.n;
+const get=id=>S.ms.find(m=>m.id===id);
+const ceil=x=>Math.max(1,Math.ceil(x-1e-6));
+
+function init(){
+  S={t:START,v:0,simI:0,joinAt:null,offer:null,q:[],notes:[],unread:0,alerts:{done:true,again:true},goals:{},
+    ms:[{id:'w1',type:'w',n:1,st:'free',since:START-3},
+        {id:'w2',type:'w',n:2,st:'busy',start:860,end:898,owner:'me',course:'표준'},
+        {id:'w3',type:'w',n:3,st:'done',doneAt:878,owner:'다른 사람',collectAt:894},
+        {id:'w4',type:'w',n:4,st:'busy',start:879,end:917,owner:'다른 사람',course:'표준'},
+        {id:'d1',type:'d',n:1,st:'free',since:START-20},
+        {id:'d2',type:'d',n:2,st:'broken'}],
+    me:{m:'w2',start:860,end:898,course:'표준',done:false,remindAt:null}};
+  view='home';closeSheet(true);
+}
+function scenario(k){
+  init();const t=S.t;CUR=k;speed=20;
+  if(k==='qr'){S.me=null;S.ms[1].owner='다른 사람';S.ms[0].since=t+30;}
+  if(k==='mywash'){const m=S.ms[1];m.start=t-15;m.end=t+23;Object.assign(S.me,{start:m.start,end:m.end});view='wash';speed=60;}
+  if(k==='done'){const w=S.ms[1];w.end=t+0.4;S.me.end=w.end;Object.assign(S.ms[0],{st:'busy',start:t-5,end:t+30,owner:'다른 사람',course:'표준'});S.ms[2].collectAt=t+20;S.q=[{name:'초록고래',at:t-5}];}
+  if(k==='remind'){const w=S.ms[1];Object.assign(w,{st:'done',start:t-47,end:t-9,doneAt:t-9});Object.assign(S.me,{start:w.start,end:w.end,done:true,doneAt:t-9,remindAt:t+1,lateAt:t+11});Object.assign(S.ms[0],{st:'busy',start:t-5,end:t+30,owner:'다른 사람',course:'표준'});S.q=[{name:'초록고래',at:t-5}];view='wash';speed=10;}
+  if(k==='queue'){S.me=null;Object.assign(S.ms[1],{owner:'다른 사람',end:t+4});Object.assign(S.ms[0],{st:'busy',start:t-5,end:t+30,owner:'다른 사람',course:'표준'});S.ms[2].collectAt=t+9;S.q=[{name:'초록고래',at:t-5}];}
+  if(k==='report'){view='wash';}
+  S.v++;$('view').scrollTop=0;render(true);
+  const f=FEATS.find(x=>x[0]===k);if(f)toast(f[1]+' 테스트를 시작해요');
+}
+function mark(k){if(!DONE[k]){DONE[k]=true;S.v++;}}
+const nextSim=()=>SIMS[S.simI++%SIMS.length];
+function startM(m,owner,dur,course,at){Object.assign(m,{st:'busy',start:at,end:at+dur,owner,course});delete m.hold;}
+function free(m){Object.assign(m,{st:'free',since:S.t,owner:null});}
+const freeW=()=>S.ms.filter(m=>m.type==='w'&&m.st==='free');
+const myIdx=()=>S.q.findIndex(p=>p.me);
+
+function process(){
+  const t=S.t;let ch=false;
+  for(const m of S.ms){
+    if(m.st==='busy'&&t>=m.end){m.st='done';m.doneAt=m.end;ch=true;
+      if(m.owner==='me')myDone(m);else m.collectAt=m.end+2+rnd(4);}
+    if(m.st==='done'&&m.owner!=='me'&&t>=m.collectAt){free(m);ch=true;}
+  }
+  const o=S.offer;
+  if(o){const m=get(o.m);
+    if(!o.me&&t>=o.claimAt){startM(m,o.who,35+rnd(10),'표준',o.claimAt);S.offer=null;ch=true;}
+    else if(o.me&&t>=o.until){S.offer=null;free(m);push('차례가 다음 사람에게 넘어갔어요','5분 안에 QR을 찍지 않아서 차례가 넘어갔어요.','queue');ch=true;}
+  }
+  if(!S.offer&&S.q.length){const m=freeW().find(m=>!m.hold);if(m){offerTo(m,S.q.shift());ch=true;}}
+  if(!S.q.length&&!S.offer)for(const m of freeW())if(!m.hold&&t>=m.since+6){startM(m,nextSim(),36+rnd(10),'표준',m.since+6);ch=true;}
+  const anyFree=freeW().length>0;
+  if(!anyFree&&!S.q.length&&!S.offer&&S.joinAt===null)S.joinAt=t+1.5;
+  if(S.joinAt!==null&&t>=S.joinAt){if(!freeW().length&&!S.q.length)S.q.push({name:nextSim(),at:S.joinAt});S.joinAt=null;ch=true;}
+  if(S.me&&S.me.done&&S.me.remindAt&&t>=S.me.remindAt){S.me.remindAt=null;
+    push('아직 빨래가 남아 있어요',nm(get(S.me.m))+'에서 빨래를 꺼내 주세요.'+(S.q.length?' 기다리는 사람이 '+S.q.length+'명 있어요.':''),'wash');if(CUR==='remind')mark('remind');ch=true;}
+  if(S.me&&S.me.done&&S.me.lateAt&&t>=S.me.lateAt){S.me.lateAt=null;
+    push('수거가 늦어지고 있어요',nm(get(S.me.m))+'이 끝난 지 20분이 지났어요. 빨래를 꺼내 주세요.','wash');mark('remind');ch=true;}
+  if(ch)S.v++;
+}
+function offerTo(m,p){m.st='call';S.offer={m:m.id,who:p.name,me:!!p.me,until:S.t+5,claimAt:S.t+1+rnd(2)};
+  if(p.me){S.goals.turn=true;push('내 차례예요',nm(m)+'가 비었어요. 5분 안에 QR을 찍어 주세요.','queue');}}
+function myDone(m){S.me.done=true;S.me.doneAt=m.end;S.me.remindAt=S.alerts.again?m.end+10:null;S.me.lateAt=m.end+20;S.goals.done=true;
+  if(S.alerts.done)push(nm(m)+' 세탁이 끝났어요','빨래를 꺼내 주세요.'+(S.q.length?' 기다리는 사람이 '+S.q.length+'명 있어요.':''),'wash');}
+
+function nextEvent(){
+  const c=[];const t=S.t;
+  for(const m of S.ms){
+    if(m.st==='busy')c.push([m.end,nm(m)+(m.owner==='me'?' 내 세탁 끝':' 세탁 끝')]);
+    if(m.st==='done'&&m.owner!=='me')c.push([m.collectAt,nm(m)+' 빨래 수거']);
+    if(m.st==='free'&&m.type==='w'&&!m.hold&&!S.q.length&&!S.offer)c.push([m.since+6,'다른 사람이 '+nm(m)+' 사용 시작']);
+  }
+  if(S.offer)c.push(S.offer.me?[S.offer.until,'내 차례 시간 끝']:[S.offer.claimAt,S.offer.who+' 님이 '+nm(get(S.offer.m))+' 사용 시작']);
+  if(S.joinAt!==null)c.push([S.joinAt,'다른 사람이 대기 등록']);
+  if(S.me&&S.me.remindAt)c.push([S.me.remindAt,'빨래 다시 알림 (10분)']);if(S.me&&S.me.lateAt)c.push([S.me.lateAt,'수거 지연 알림 (20분)']);
+  const f=c.filter(x=>x[0]>t).sort((a,b)=>a[0]-b[0]);return f[0]||null;
+}
+function skip(){const e=nextEvent();if(!e)return;S.t=e[0]+0.002;process();S.v++;render(true);}
+
+/* ---------- notifications ---------- */
+function push(title,body,go){
+  S.notes.unshift({t:S.t,title,body});S.unread++;
+  const p=$('push');p.dataset.go=go||'';
+  p.innerHTML='<div class="ic">'+IC.appw+'</div><div class="tx"><small>지금</small><em>WashMate</em><b>'+title+'</b>'+body+'</div>';
+  p.classList.add('show');clearTimeout(pushT);pushT=setTimeout(()=>p.classList.remove('show'),5200);
+}
+function toast(msg){const e=$('toast');e.textContent=msg;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2200);}
+
+/* ---------- actions ---------- */
+function go(v){view=v;$('view').scrollTop=0;render(true);}
+function joinQueue(){
+  if(myIdx()>=0)return go('queue');
+  if(S.me&&!S.me.done){toast('진행 중인 세탁이 끝나면 대기할 수 있어요');return;}
+  S.q.push({name:ME,me:true,at:S.t});S.goals.queue=true;closeSheet();toast('대기 등록했어요. 차례가 오면 알려드릴게요');go('queue');
+}
+function cancelQueue(){const i=myIdx();if(i>=0)S.q.splice(i,1);S.v++;toast('대기를 취소했어요');render(true);}
+function passTurn(){const o=S.offer;if(!o||!o.me)return;S.offer=null;free(get(o.m));S.v++;process();toast('이번 차례를 넘겼어요');render(true);}
+function collect(){
+  const m=get(S.me.m);free(m);S.me=null;S.goals.collect=true;mark('done');S.v++;
+  const had=S.q.length;process();toast(had?'수거 완료! 대기 1번에게 알렸어요':'수거 완료! 세탁기가 비었어요');go('home');
+}
+function snooze(){if(CUR==='remind')mark('remind');S.me.remindAt=S.t+5;S.v++;toast('5분 뒤에 다시 알려드릴게요');go('home');}
+
+/* ---------- sheets ---------- */
+function openSheet(s){if(s&&s.k==='m')mark('status');if(sheet&&sheet.m){const m=get(sheet.m);if(m)delete m.hold;}sheet=s;render(true);}
+function closeSheet(silent){if(sheet&&sheet.m){const m=get(sheet.m);if(m&&m.hold){delete m.hold;if(m.st==='free')m.since=Math.max(m.since,S.t-4);}}sheet=null;if(!silent)render(true);}
+function openQR(id){
+  if(S.me&&!S.me.done){openSheet({k:'qr',phase:'busy'});return;}
+  if(S.me&&S.me.done){openSheet({k:'qr',phase:'collect'});return;}
+  let m=id?get(id):null;
+  const mine=S.offer&&S.offer.me?get(S.offer.m):null;
+  if(!m||!(m.st==='free'||(m===mine)))m=mine||S.ms.find(x=>x.st==='free');
+  if(!m){openSheet({k:'qr',phase:'none'});return;}
+  if(m.st==='free'&&S.q.length&&m.type==='w'&&m!==mine){openSheet({k:'qr',phase:'queued'});return;}
+  m.hold=true;const s={k:'qr',phase:'scan',m:m.id,c:0};openSheet(s);
+  setTimeout(()=>{if(sheet===s){s.phase='course';render(true);}},1300);
+}
+function startWash(){
+  const m=get(sheet.m),[course,dur]=COURSES[m.type][sheet.c];
+  const fromTurn=!!(S.offer&&S.offer.m===m.id&&S.offer.me);if(S.offer&&S.offer.m===m.id)S.offer=null;
+  const i=myIdx();if(i>=0)S.q.splice(i,1);
+  startM(m,'me',dur,course,S.t);S.me={m:m.id,start:S.t,end:S.t+dur,course,done:false,remindAt:null};
+  S.goals.qr=true;mark(fromTurn?'queue':'qr');S.v++;sheet=null;toast(nm(m)+' '+course+' 코스를 시작했어요');go('wash');
+}
+
+/* ---------- views ---------- */
+function card(m){
+  const t=S.t;let bd,big,sm,bar='';
+  if(m.st==='free'){bd='<span class="bd g">사용 가능</span>';big='비어 있어요';sm='바로 쓸 수 있어요';}
+  else if(m.st==='busy'){const p=Math.min(100,(t-m.start)/(m.end-m.start)*100);
+    bd=m.owner==='me'?'<span class="bd me">내 세탁</span>':'<span class="bd b">사용 중</span>';big=ceil(m.end-t)+'분 남음';sm=fmt(m.end)+' 종료 예정';bar='<div class="bar"><i style="width:'+p.toFixed(1)+'%"></i></div>';}
+  else if(m.st==='done'){const w=Math.floor(t-m.doneAt);const late=w>=20;
+    bd=m.owner==='me'?'<span class="bd me">내 세탁</span>':late?'<span class="bd r">수거 지연</span>':'<span class="bd o">수거 대기</span>';
+    big=m.owner==='me'?'세탁 끝':Math.max(1,w)+'분째 대기';sm='빨래를 꺼내 주세요';}
+  else if(m.st==='call'){const me=S.offer&&S.offer.me;bd='<span class="bd b">호출 중</span>';big=me?'내 차례예요':'곧 사용 예정';sm=me?'5분 안에 QR을 찍어 주세요':'대기 1번에게 알렸어요';}
+  else{bd='<span class="bd r">점검 중</span>';big='사용 불가';sm='관리자에게 알렸어요';}
+  return '<button class="mc" data-a="m" data-id="'+m.id+'"><div class="top"><span class="nm">'+nm(m)+'</span>'+bd+'</div><div class="big">'+big+'</div><div class="sm">'+sm+'</div>'+bar+'</button>';
+}
+function vHome(){
+  const fw=freeW().length,fd=S.ms.filter(m=>m.type==='d'&&m.st==='free').length,i=myIdx();
+  let lab='빈 자리 나면 알림 받기',cls='soft';
+  if(S.offer&&S.offer.me){lab='내 차례예요 · QR 찍고 시작하기';cls='pri';}
+  else if(i>=0)lab=i?'대기 중 · 내 차례까지 '+i+'명':'대기 중 · 다음이 내 차례예요';
+  else if(S.me&&S.me.done){lab='내 빨래 꺼내러 가기';cls='pri';}
+  else if(S.me)lab='내 세탁 · '+ceil(S.me.end-S.t)+'분 남았어요';
+  else if(fw)lab='QR 찍고 바로 시작하기';
+  const W=S.ms.filter(m=>m.type==='w'),D=S.ms.filter(m=>m.type==='d');
+  return '<div class="hd"><button class="room" data-a="room">이하우스 세탁실'+IC.down+'</button><button class="bell" data-a="bell" aria-label="알림">'+IC.bell+(S.unread?'<i class="pip"></i>':'')+'</button></div>'+
+   '<div class="card sum"><p class="s">지금 바로 쓸 수 있어요</p><p class="big">세탁기 <b>'+fw+'대</b> · 건조기 <b>'+fd+'대</b></p><button class="btn '+cls+'" data-a="sum">'+lab+'</button></div>'+
+   '<h3 class="sec">세탁기<span>'+W.length+'대</span></h3><div class="grid">'+W.map(card).join('')+'</div>'+
+   '<h3 class="sec">건조기<span>'+D.length+'대</span></h3><div class="grid">'+D.map(card).join('')+'</div><div style="height:24px"></div>';
+}
+function vWash(){
+  const me=S.me;
+  if(!me)return '<h2 class="ttl">내 세탁</h2><div class="empty"><b>진행 중인 세탁이 없어요</b>세탁기에 붙은 QR을 찍으면<br>여기서 남은 시간을 볼 수 있어요</div><div class="pad" style="margin-top:28px"><button class="btn pri" data-a="qr">QR 찍고 시작하기</button></div>';
+  const m=get(me.m);
+  if(me.done)return '<div class="done"><div class="ck">'+IC.check+'</div><h3>세탁이 끝났어요</h3><p>빨래를 꺼내고 문을 열면<br>자동으로 수거 완료돼요</p></div>'+
+    '<div class="info"><div><span>'+(m.type==='w'?'세탁기':'건조기')+'</span><b>'+m.n+'번 · B1 세탁실</b></div><div><span>끝난 시간</span><b>'+fmt(me.doneAt)+'</b></div><div><span>다시 알림</span><b>'+(me.remindAt?fmt(me.remindAt)+' ('+ceil(me.remindAt-S.t)+'분 뒤)':'꺼짐')+'</b></div>'+(S.q.length?'<div><span>기다리는 사람</span><b>'+S.q.length+'명</b></div>':'')+'</div>'+
+    '<div class="pad" style="margin-top:28px;display:flex;flex-direction:column;gap:6px"><button class="btn pri" data-a="collect">빨래 꺼냈어요</button><button class="btn" style="color:var(--sub);font-weight:500" data-a="snooze">5분 뒤에 다시 알려주세요</button></div>';
+  const p=Math.min(1,(S.t-me.start)/(me.end-me.start)),st=['세탁','헹굼','탈수','완료'],cut=[0,.45,.7,1],cur=p>=1?3:p>=.7?2:p>=.45?1:0;
+  return '<h2 class="ttl">내 세탁</h2><div class="pad" style="margin-top:18px"><p class="lbl">'+nm(m)+' · '+me.course+' 코스</p><p class="huge"><span class="blue">'+ceil(me.end-S.t)+'분</span> 남았어요</p><p class="lbl" style="color:var(--mut);font-size:15px">'+fmt(me.end)+'에 끝날 예정이에요</p>'+
+   '<div class="prog"><i style="width:'+(p*100).toFixed(1)+'%"></i></div><div class="stages">'+st.map((s,i)=>'<span class="'+(i<cur?'past':i===cur?'now':'')+'">'+s+'</span>').join('')+'</div></div>'+
+   '<div class="info"><div><span>시작한 시간</span><b>'+fmt(me.start)+'</b></div><div><span>이 코스 평균</span><b>'+Math.round(me.end-me.start)+'분</b></div><div><span>기다리는 사람</span><b>'+S.q.length+'명</b></div></div>'+
+   '<h3 class="sec" style="padding-bottom:4px">알림</h3>'+tgl('done','세탁이 끝나면 바로 알려주기')+tgl('again','안 꺼내면 10분 뒤 다시 알려주기')+
+   '<button class="link" data-a="report">'+(m.type==='w'?'세탁기':'건조기')+'에 문제가 있나요? <u>고장 신고하기</u></button>';
+}
+const tgl=(k,l)=>'<button class="tg" data-a="tg" data-k="'+k+'"><span>'+l+'</span><i class="sw'+(S.alerts[k]?' on':'')+'"></i></button>';
+function estFor(k){
+  const cand=S.ms.filter(m=>m.type==='w'&&m.st!=='broken').map(m=>m.st==='busy'?m.end+3:m.st==='done'?Math.max(S.t,(m.collectAt||S.t+2)):m.st==='call'?S.t+2:S.t).sort((a,b)=>a-b);
+  return cand[Math.min(k,cand.length-1)];
+}
+function vQueue(){
+  const o=S.offer,i=myIdx();
+  if(o&&o.me){const left=Math.max(0,(o.until-S.t)*60),mm=Math.floor(left/60),ss=Math.floor(left%60);
+    return '<h2 class="ttl">대기열</h2><div class="turn"><p style="opacity:1;font-weight:700;margin:0">'+nm(get(o.m))+'가 비었어요</p><p class="huge">내 차례예요</p><p>세탁기에 붙은 QR을 찍으면 바로 시작돼요</p><p class="cd">남은 시간 '+mm+'분 '+String(ss).padStart(2,'0')+'초</p><button class="btn" data-a="qr">QR 찍고 시작하기</button></div>'+
+     '<div class="tip">'+IC.info+'<span>시간이 지나면 다음 사람에게 차례가 넘어가요.</span></div><button class="link" data-a="pass"><u>이번 차례 넘기기</u></button>';}
+  const list='<h3 class="sec">기다리는 사람<span>'+S.q.length+'명</span></h3>'+(S.q.length?'<div class="ql">'+S.q.map((p,k)=>'<div class="qi'+(p.me?' me':'')+'"><span class="no">'+(k+1)+'</span>'+p.name+(p.me?' · 나':'')+'<small>'+fmt(p.at)+' 등록</small></div>').join('')+'</div>':'<p class="pad" style="color:var(--mut);font-size:14px">아직 기다리는 사람이 없어요</p>');
+  if(i>=0)return '<h2 class="ttl">대기열</h2><div class="pad" style="margin-top:22px"><p class="huge">'+(i?'내 차례까지<br><span class="blue">'+i+'명</span> 남았어요':'다음이<br><span class="blue">내 차례</span>예요')+'</p><p class="lbl" style="color:var(--mut);font-size:15px;margin-top:6px">세탁기가 비면 바로 알려드릴게요</p></div>'+
+    '<div class="est">'+IC.clock+'<div><span>예상 시작 시간</span><b>'+fmt(estFor(i))+'쯤</b></div></div>'+list+
+    '<div class="tip">'+IC.info+'<span>차례가 오면 5분 안에 세탁기 QR을 찍어 주세요. 시간이 지나면 다음 사람에게 넘어가요.</span></div><div class="pad" style="margin:24px 0"><button class="btn gray" data-a="cancelq">대기 취소하기</button></div>';
+  const fw=freeW().filter(m=>m.st==='free').length;
+  return '<h2 class="ttl">대기열</h2><div class="pad" style="margin-top:22px"><p class="huge">'+(fw&&!S.q.length?'지금 바로<br><span class="blue">쓸 수 있어요</span>':'빈 세탁기를<br>기다려 볼까요?')+'</p><p class="lbl" style="color:var(--mut);font-size:15px;margin-top:6px">'+(fw&&!S.q.length?'비어 있는 세탁기가 '+fw+'대 있어요':'등록하면 내 차례에 알림을 보내 드려요')+'</p></div>'+
+    '<div class="est">'+IC.clock+'<div><span>지금 등록하면 예상 시작</span><b>'+fmt(estFor(S.q.length))+'쯤</b></div></div>'+list+
+    '<div class="pad" style="margin:24px 0">'+(fw&&!S.q.length?'<button class="btn pri" data-a="qr">QR 찍고 바로 시작하기</button>':'<button class="btn pri" data-a="joinq">대기 등록하기</button>')+'</div>';
+}
+function vMore(){
+  return '<h2 class="ttl">전체</h2><div class="prof mt"><div class="av">빨</div><div><b>'+ME+'</b><small>이하우스 · B1 세탁실</small></div></div>'+
+   '<h3 class="sec">알림 설정</h3><div class="menu">'+tgl('done','세탁이 끝나면 바로 알려주기')+tgl('again','안 꺼내면 10분 뒤 다시 알려주기')+'</div>'+
+   '<h3 class="sec">세탁실</h3><div class="menu"><button class="row" data-a="bell">받은 알림<span>'+S.notes.length+'개</span></button><button class="row" data-a="report">고장 신고하기<span>›</span></button><button class="row" data-a="room">세탁실 바꾸기<span>이하우스</span></button></div>'+
+   '<h3 class="sec">기능별 테스트</h3><div class="menu">'+FEATS.map(([k,t],i)=>'<button class="row" data-a="scn" data-k="'+k+'">'+(DONE[k]?'✓ ':(i+1)+'. ')+t+'<span>시작 ›</span></button>').join('')+'</div>'+
+   '<h3 class="sec">데모</h3><div class="menu" style="padding:16px 20px">'+demoHTML(true)+'</div><div style="height:24px"></div>';
+}
+function featHTML(){return FEATS.map(([k,t,d],i)=>'<li class="'+(DONE[k]?'ok':'')+'"><button class="'+(CUR===k?'cur':'')+'" data-a="scn" data-k="'+k+'"><i>'+(DONE[k]?'✓':i+1)+'</i><span><b>'+t+'</b>'+d+'</span><em>'+(CUR===k?'진행 중':'시작')+'</em></button></li>').join('');}
+function demoHTML(inApp){
+  const e=nextEvent();
+  return (inApp?'':'<h2>데모 시간</h2>')+'<div class="seg">'+[1,10,20,60].map(x=>'<button class="'+(speed===x?'on':'')+'" data-a="speed" data-x="'+x+'">×'+x+'</button>').join('')+'</div>'+
+   '<button class="skip" data-a="skip"'+(inApp?' style="background:var(--soft)"':'')+'><b>다음 일로 건너뛰기 →</b><span>'+(e?fmt(e[0])+' · '+e[1]:'예정된 일이 없어요')+'</span></button>'+
+   '<button class="reset" data-a="reset">처음부터 다시</button>';
+}
+function vSheet(){
+  const s=sheet;if(!s)return '';let h='<div class="grab"></div>';
+  if(s.k==='qr'){
+    if(s.phase==='busy')return h+'<h3>지금은 세탁 중이에요</h3><p class="sub">진행 중인 세탁이 끝나면 새로 시작할 수 있어요.</p><div style="margin-top:20px"><button class="btn pri" data-a="gowash">내 세탁 보기</button></div>';
+    if(s.phase==='collect')return h+'<h3>먼저 빨래를 꺼내 주세요</h3><p class="sub">끝난 빨래를 꺼내면 새 세탁을 시작할 수 있어요.</p><div style="margin-top:20px"><button class="btn pri" data-a="gowash">내 세탁 보기</button></div>';
+    if(s.phase==='none'||s.phase==='queued')return h+'<h3>'+(s.phase==='none'?'지금 쓸 수 있는 세탁기가 없어요':'먼저 기다리는 사람이 있어요')+'</h3><p class="sub">대기 등록하면 내 차례에 알려드릴게요.</p><div style="margin-top:20px"><button class="btn pri" data-a="joinq">대기 등록하기</button></div>';
+    const m=get(s.m);
+    if(s.phase==='scan')return h+'<h3>QR을 찍어 주세요</h3><p class="sub">'+nm(m)+' 문 위에 붙은 QR을 화면에 맞춰 주세요</p><div class="vf"><div class="qr">'+IC.qr+'</div><div class="cor"></div><div class="ln"></div></div>';
+    return h+'<h3>'+nm(m)+' 인식됐어요</h3><p class="sub">코스를 고르면 바로 시작돼요</p><div class="vf" style="height:120px"><div class="ok">✓ '+nm(m)+'</div></div><div class="opts">'+
+      COURSES[m.type].map((c,i)=>'<button class="opt'+(s.c===i?' on':'')+'" data-a="course" data-i="'+i+'">'+c[0]+'<span>'+c[1]+'분 · '+fmt(S.t+c[1])+' 종료</span></button>').join('')+'</div><button class="btn pri" data-a="start">'+(m.type==='w'?'세탁':'건조')+' 시작하기</button>';
+  }
+  if(s.k==='m'){const m=get(s.id),t=S.t;let rows='',btn='';
+    if(m.st==='busy'){rows='<div><span>남은 시간</span><b>'+ceil(m.end-t)+'분</b></div><div><span>종료 예정</span><b>'+fmt(m.end)+'</b></div><div><span>코스</span><b>'+m.course+'</b></div>';}
+    if(m.st==='done'){rows='<div><span>끝난 시간</span><b>'+fmt(m.doneAt)+'</b></div><div><span>기다린 시간</span><b>'+Math.max(1,Math.floor(t-m.doneAt))+'분</b></div>';}
+    if(m.st==='call'){rows='<div><span>상태</span><b>대기 1번 호출 중</b></div>';}
+    if(m.st==='broken'){rows='<div><span>상태</span><b>점검 중</b></div><div><span>신고 시각</span><b>13:20</b></div>';}
+    rows+='<div><span>기다리는 사람</span><b>'+S.q.length+'명</b></div>';
+    if(m.owner==='me')btn='<button class="btn pri" data-a="gowash">내 세탁 보기</button>';
+    else if(m.type==='w'&&m.st!=='broken')btn='<button class="btn pri" data-a="joinq">'+(myIdx()>=0?'대기열 보기':'빈 자리 나면 알림 받기')+'</button>';
+    else if(m.st==='broken')btn='<button class="btn gray" data-a="close">닫기</button>';
+    else btn='<button class="btn gray" data-a="close">닫기</button>';
+    return h+'<h3>'+nm(m)+'</h3><p class="sub">B1 세탁실</p><div class="info" style="margin:16px 0 18px">'+rows+'</div>'+btn+'<button class="link" style="padding-bottom:0" data-a="report"><u>고장 신고하기</u></button>';}
+  if(s.k==='report'){const o=['돌아가지 않아요','물이 새요','문이 안 열려요','소리가 너무 커요'];
+    return h+'<h3>어떤 문제가 있나요?</h3><p class="sub">관리자에게 바로 전달돼요</p><div class="opts">'+o.map((x,i)=>'<button class="opt'+(s.c===i?' on':'')+'" data-a="rpick" data-i="'+i+'">'+x+'</button>').join('')+'</div><button class="btn pri" data-a="rsend"'+(s.c==null?' style="opacity:.4;pointer-events:none"':'')+'>신고하기</button>';}
+  if(s.k==='bell')return h+'<h3>받은 알림</h3>'+(S.notes.length?'<div class="nl">'+S.notes.map(n=>'<div><b>'+n.title+'</b>'+n.body+'<br><small>'+fmt(n.t)+'</small></div>').join('')+'</div>':'<p class="sub" style="padding:20px 0">아직 받은 알림이 없어요</p>');
+  if(s.k==='room')return h+'<h3>세탁실 고르기</h3><div class="opts"><button class="opt on">이하우스 B1 세탁실<span>세탁기 4 · 건조기 2</span></button><button class="opt" data-a="soon">이하우스 3층 세탁실<span>준비 중</span></button></div>';
+  return '';
+}
+function render(force){
+  $('clock').textContent=fmt(S.t);
+  const o=S.offer;
+  const key=Math.floor(S.t)+'|'+S.v+'|'+view+'|'+speed+'|'+(sheet?JSON.stringify(sheet):'')+'|'+(o&&o.me&&view==='queue'?Math.floor(S.t*60):'');
+  if(!force&&key===lastKey)return;lastKey=key;
+  const v=$('view');v.className='view'+(view==='wash'&&S.me&&S.me.done?' white':'');v.innerHTML=view==='home'?vHome():view==='wash'?vWash():view==='queue'?vQueue():vMore();
+  const tabs=[['home','홈'],['wash','내 세탁'],['queue','대기열'],['more','전체']];
+  $('tabs').innerHTML=tabs.map(([k,l])=>'<button class="'+(view===k?'on':'')+'" data-a="tab" data-v="'+k+'">'+IC[k]+l+((k==='wash'&&S.me&&S.me.done)||(k==='queue'&&o&&o.me)?'<i class="pip"></i>':'')+'</button>').join('');
+  const sh=$('sheet'),sk=(sheet?JSON.stringify(sheet):'')+'|'+Math.floor(S.t)+'|'+S.v;if(sk!==lastSheet||force){lastSheet=sk;if(sheet)sh.innerHTML=vSheet();}sh.classList.toggle('show',!!sheet);$('scrim').classList.toggle('show',!!sheet);
+  $('demo').innerHTML=demoHTML(false);
+  $('feat').innerHTML=featHTML();
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');
+  if(e.target.closest('#push')){const p=$('push');p.classList.remove('show');if(p.dataset.go){sheet=null;go(p.dataset.go);}return;}
+  if(e.target.id==='scrim'){closeSheet();return;}
+  if(!b)return;const a=b.dataset.a;
+  if(a==='tab')go(b.dataset.v);
+  else if(a==='m'){const m=get(b.dataset.id);if(m.st==='free')openQR(m.id);else if(m.owner==='me'){go('wash');}else if(m.st==='call'&&S.offer&&S.offer.me)openQR(m.id);else openSheet({k:'m',id:m.id});}
+  else if(a==='sum'){if(S.offer&&S.offer.me)openQR();else if(myIdx()>=0)go('queue');else if(S.me)go('wash');else if(freeW().length)openQR();else joinQueue();}
+  else if(a==='qr')openQR();
+  else if(a==='course'){sheet.c=+b.dataset.i;render(true);}
+  else if(a==='start')startWash();
+  else if(a==='joinq'){sheet=null;joinQueue();}
+  else if(a==='cancelq')cancelQueue();
+  else if(a==='pass')passTurn();
+  else if(a==='collect')collect();
+  else if(a==='snooze')snooze();
+  else if(a==='tg'){const k=b.dataset.k;S.alerts[k]=!S.alerts[k];mark('mywash');if(k==='again'&&S.me&&S.me.done)S.me.remindAt=S.alerts.again?S.me.doneAt+10>S.t?S.me.doneAt+10:S.t+10:null;S.v++;render(true);}
+  else if(a==='report')openSheet({k:'report',c:null});
+  else if(a==='rpick'){sheet.c=+b.dataset.i;render(true);}
+  else if(a==='rsend'){sheet=null;mark('report');S.notes.unshift({t:S.t,title:'고장 신고를 접수했어요',body:'관리자에게 전달했어요. 처리되면 알려드릴게요.'});S.v++;toast('관리자에게 알렸어요');render(true);}
+  else if(a==='bell'){S.unread=0;openSheet({k:'bell'});}
+  else if(a==='room')openSheet({k:'room'});
+  else if(a==='soon')toast('3층 세탁실은 아직 준비 중이에요');
+  else if(a==='gowash'){sheet=null;go('wash');}
+  else if(a==='close')closeSheet();
+  else if(a==='speed'){speed=+b.dataset.x;render(true);}
+  else if(a==='skip')skip();
+  else if(a==='scn'){sheet=null;try{history.replaceState(null,'','#'+b.dataset.k)}catch(e){}scenario(b.dataset.k);}
+  else if(a==='reset'){CUR=null;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}init();S.v++;toast('처음 상태로 돌아왔어요');render(true);}
+});
+
+function fit(){
+  const st=$('stage');
+  if(innerWidth<=520){st.style.removeProperty('--k');return;}
+  const k=Math.min(1,(innerHeight-48)/868);st.style.setProperty('--k',Math.max(.62,k).toFixed(3));
+}
+addEventListener('resize',fit);fit();
+init();render(true);
+const fromHash=()=>{const k=(location.hash||'').slice(1);if(FEATS.some(f=>f[0]===k))scenario(k);};
+fromHash();addEventListener('hashchange',fromHash);
+let last=performance.now();
+setInterval(()=>{const now=performance.now(),dt=Math.min(1,(now-last)/1000);last=now;S.t+=dt*speed/60;process();render(false);},250);
+}
+</script>
+
+</body></html>
